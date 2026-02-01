@@ -1,82 +1,94 @@
 /**
- * Grade range parsing (e.g., "VF-NM" → 8.0-9.4)
+ * Grade range parsing (e.g., "VG to FN", "4.0-6.0")
  */
 
-import type { ComicGrade, GradeRange } from './types';
-import { ABBREVIATION_TO_GRADE, GRADE_POINT_MAP } from './constants';
-
-/**
- * Pattern to match grade ranges with hyphen separator.
- * Matches patterns like "VF-NM", "VG - FN", "4.0-6.0", etc.
- * Excludes patterns that are single grades with +/- modifiers.
- */
-const RANGE_PATTERNS = [
-  // Numeric ranges: "4.0-6.0", "8.0 - 9.4"
-  /\b(\d+\.?\d*)\s*[-–—]\s*(\d+\.?\d*)\b/,
-  // Abbreviation ranges: "VF-NM", "VG - FN"
-  /\b(GM|NM|VF|FN|VG|GD|FR|PR)\s*[-–—]\s*(GM|NM|VF|FN|VG|GD|FR|PR)\b/i,
-  // Full name ranges: "Very Fine-Near Mint", "Good - Very Good"
-  /\b(Gem\s+Mint|Near\s+Mint|Very\s+Fine|Fine|Very\s+Good|Good|Fair|Poor)\s*[-–—]\s*(Gem\s+Mint|Near\s+Mint|Very\s+Fine|Fine|Very\s+Good|Good|Fair|Poor)\b/i,
-];
+import type { ComicGrade, GradeRange } from './types.js';
+import { gradeFromAbbreviation, gradeFromPoint } from './grade.js';
 
 /**
- * Map full grade names to abbreviations
+ * Result of range parsing with match details
  */
-const FULL_NAME_TO_ABBREV: Record<string, string> = {
-  'gem mint': 'GM',
-  'near mint': 'NM',
-  'very fine': 'VF',
-  fine: 'FN',
-  'very good': 'VG',
-  good: 'GD',
-  fair: 'FR',
-  poor: 'PR',
-};
+export interface RangeParseResult {
+  range: GradeRange | null;
+  matchedPattern: string | null;
+  lowText: string | null;
+  highText: string | null;
+}
 
 /**
- * Create a ComicGrade from abbreviation or grade point
+ * Patterns for detecting grade ranges
  */
-function createGradeFromValue(value: string): ComicGrade | null {
-  // Try as numeric grade first
-  const numValue = parseFloat(value);
-  if (!isNaN(numValue)) {
-    const info = GRADE_POINT_MAP[numValue];
-    if (info) {
-      return {
-        gradePoint: numValue,
-        gradeAbbreviation: info.abbreviation,
-        gradeDescription: info.description,
-      };
-    }
+const RANGE_PATTERNS: readonly { pattern: RegExp; type: 'text' | 'numeric' }[] = [
+  // "VG to FN", "VG-to-FN", "VG - FN"
+  { pattern: /\b([A-Z]{1,2}(?:[+-])?(?:\/[A-Z]{1,2})?)\s*(?:to|-)\s*([A-Z]{1,2}(?:[+-])?(?:\/[A-Z]{1,2})?)\b/i, type: 'text' },
+  // "4.0-6.0", "4.0 to 6.0", "4.0 - 6.0"
+  { pattern: /\b(\d+\.\d)\s*(?:to|-)\s*(\d+\.\d)\b/, type: 'numeric' },
+  // "VG/FN range", "VG-FN range" (explicit range indicator)
+  { pattern: /\b([A-Z]{1,2}(?:[+-])?)\s*[-\/]\s*([A-Z]{1,2}(?:[+-])?)\s+range\b/i, type: 'text' },
+] as const;
+
+/**
+ * Parse a text abbreviation to a grade
+ */
+function parseTextAbbreviation(text: string): ComicGrade | null {
+  const upper = text.toUpperCase().trim();
+  
+  // Try direct lookup first
+  const grade = gradeFromAbbreviation(upper);
+  if (grade) {
+    return grade;
+  }
+  
+  // Try parsing as compound grade (e.g., "VF/NM")
+  if (upper.includes('/')) {
+    return gradeFromAbbreviation(upper);
+  }
+  
+  return null;
+}
+
+/**
+ * Parse a numeric grade string to a grade
+ */
+function parseNumericValue(text: string): ComicGrade | null {
+  const value = parseFloat(text);
+  if (isNaN(value)) {
+    return null;
+  }
+  return gradeFromPoint(value);
+}
+
+/**
+ * Detect and parse grade ranges from text
+ */
+export function parseRange(text: string): GradeRange | null {
+  if (!text || typeof text !== 'string') {
     return null;
   }
 
-  // Try as abbreviation
-  const abbrevUpper = value.toUpperCase();
-  const gradePoint = ABBREVIATION_TO_GRADE[abbrevUpper];
-  if (gradePoint !== undefined) {
-    const info = GRADE_POINT_MAP[gradePoint];
-    if (info) {
-      return {
-        gradePoint,
-        gradeAbbreviation: info.abbreviation,
-        gradeDescription: info.description,
-      };
-    }
-  }
+  for (const { pattern, type } of RANGE_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match && match[1] && match[2]) {
+      let lowGrade: ComicGrade | null;
+      let highGrade: ComicGrade | null;
 
-  // Try as full name
-  const normalized = value.toLowerCase().replace(/\s+/g, ' ').trim();
-  const abbrev = FULL_NAME_TO_ABBREV[normalized];
-  if (abbrev) {
-    const gradePointFromName = ABBREVIATION_TO_GRADE[abbrev];
-    if (gradePointFromName !== undefined) {
-      const info = GRADE_POINT_MAP[gradePointFromName];
-      if (info) {
+      if (type === 'numeric') {
+        lowGrade = parseNumericValue(match[1]);
+        highGrade = parseNumericValue(match[2]);
+      } else {
+        lowGrade = parseTextAbbreviation(match[1]);
+        highGrade = parseTextAbbreviation(match[2]);
+      }
+
+      if (lowGrade && highGrade) {
+        // Ensure low <= high
+        if (lowGrade.gradePoint > highGrade.gradePoint) {
+          [lowGrade, highGrade] = [highGrade, lowGrade];
+        }
+
         return {
-          gradePoint: gradePointFromName,
-          gradeAbbreviation: info.abbreviation,
-          gradeDescription: info.description,
+          low: lowGrade,
+          high: highGrade,
         };
       }
     }
@@ -86,49 +98,62 @@ function createGradeFromValue(value: string): ComicGrade | null {
 }
 
 /**
- * Parse a grade range from text.
- * Returns null if no valid range is found.
+ * Parse range with full details
  */
-export function parseGradeRange(text: string): GradeRange | null {
+export function parseRangeWithDetails(text: string): RangeParseResult {
   if (!text || typeof text !== 'string') {
-    return null;
+    return {
+      range: null,
+      matchedPattern: null,
+      lowText: null,
+      highText: null,
+    };
   }
 
-  const trimmed = text.trim();
-  if (trimmed === '') {
-    return null;
-  }
-
-  for (const pattern of RANGE_PATTERNS) {
-    const match = pattern.exec(trimmed);
+  for (const { pattern, type } of RANGE_PATTERNS) {
+    const match = pattern.exec(text);
     if (match && match[1] && match[2]) {
-      const lowGrade = createGradeFromValue(match[1]);
-      const highGrade = createGradeFromValue(match[2]);
+      let lowGrade: ComicGrade | null;
+      let highGrade: ComicGrade | null;
+
+      if (type === 'numeric') {
+        lowGrade = parseNumericValue(match[1]);
+        highGrade = parseNumericValue(match[2]);
+      } else {
+        lowGrade = parseTextAbbreviation(match[1]);
+        highGrade = parseTextAbbreviation(match[2]);
+      }
 
       if (lowGrade && highGrade) {
-        // Ensure low is actually lower than high
-        const [actualLow, actualHigh] =
-          lowGrade.gradePoint <= highGrade.gradePoint
-            ? [lowGrade, highGrade]
-            : [highGrade, lowGrade];
+        // Ensure low <= high
+        const swapped = lowGrade.gradePoint > highGrade.gradePoint;
+        if (swapped) {
+          [lowGrade, highGrade] = [highGrade, lowGrade];
+        }
 
         return {
-          low: actualLow,
-          high: actualHigh,
-          originalText: match[0],
+          range: { low: lowGrade, high: highGrade },
+          matchedPattern: match[0],
+          lowText: swapped ? match[2] : match[1],
+          highText: swapped ? match[1] : match[2],
         };
       }
     }
   }
 
-  return null;
+  return {
+    range: null,
+    matchedPattern: null,
+    lowText: null,
+    highText: null,
+  };
 }
 
 /**
  * Check if text contains a grade range
  */
-export function hasGradeRange(text: string): boolean {
-  return parseGradeRange(text) !== null;
+export function hasRange(text: string): boolean {
+  return parseRange(text) !== null;
 }
 
 /**
@@ -139,8 +164,48 @@ export function getRangeMidpoint(range: GradeRange): number {
 }
 
 /**
- * Check if a grade point falls within a range
+ * Get the spread of a range (difference between high and low)
  */
-export function isGradeInRange(gradePoint: number, range: GradeRange): boolean {
-  return gradePoint >= range.low.gradePoint && gradePoint <= range.high.gradePoint;
+export function getRangeSpread(range: GradeRange): number {
+  return range.high.gradePoint - range.low.gradePoint;
+}
+
+/**
+ * Check if a grade falls within a range
+ */
+export function isGradeInRange(grade: ComicGrade, range: GradeRange): boolean {
+  return grade.gradePoint >= range.low.gradePoint && grade.gradePoint <= range.high.gradePoint;
+}
+
+/**
+ * Create a range from two grade points
+ */
+export function createRange(lowPoint: number, highPoint: number): GradeRange | null {
+  const lowGrade = gradeFromPoint(Math.min(lowPoint, highPoint));
+  const highGrade = gradeFromPoint(Math.max(lowPoint, highPoint));
+
+  if (!lowGrade || !highGrade) {
+    return null;
+  }
+
+  return { low: lowGrade, high: highGrade };
+}
+
+/**
+ * Create a range from two abbreviations
+ */
+export function createRangeFromAbbreviations(lowAbbr: string, highAbbr: string): GradeRange | null {
+  const lowGrade = gradeFromAbbreviation(lowAbbr);
+  const highGrade = gradeFromAbbreviation(highAbbr);
+
+  if (!lowGrade || !highGrade) {
+    return null;
+  }
+
+  // Ensure low <= high
+  if (lowGrade.gradePoint > highGrade.gradePoint) {
+    return { low: highGrade, high: lowGrade };
+  }
+
+  return { low: lowGrade, high: highGrade };
 }

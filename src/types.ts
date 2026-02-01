@@ -1,118 +1,99 @@
 /**
- * Types for comic grade parsing
+ * Core types for comic grade parsing.
  */
 
 /**
- * Represents a comic book grade
+ * Numeric grade value (0.5-10.0 on CGC scale)
  */
-export interface ComicGrade {
-  /** Numeric grade (0.5-10.0) */
-  gradePoint: number;
-  /** Abbreviated grade (e.g., "VF+") */
-  gradeLetters: string;
-  /** Full grade description (e.g., "Very Fine+") */
-  gradeDescription: string;
-}
+export type GradePoint = number;
 
 /**
- * Grade range for comics listed with a range (e.g., "VG to FN")
+ * Grade abbreviation (e.g., "NM+", "VF/NM", "GD")
  */
-export interface GradeRange {
-  /** Lower bound of grade range */
-  low: ComicGrade;
-  /** Upper bound of grade range */
-  high: ComicGrade;
-}
+export type GradeAbbreviation = string;
 
 /**
- * Types of CGC/grading company labels
+ * Full grade description (e.g., "Near Mint+", "Very Fine/Near Mint")
  */
-export type LabelType =
-  | 'universal'    // Standard blue label
-  | 'signature'    // Yellow label - verified signature
-  | 'qualified'    // Green label - notable defect
-  | 'restored'     // Purple label - restoration detected
-  | 'conserved'    // Purple (lighter) - conservation work
-  | 'unknown';     // Could not determine label type
+export type GradeDescription = string;
 
 /**
- * Comic condition state
+ * CGC label types indicating certification status
  */
-export type ConditionState =
-  | 'raw'          // Ungraded comic
-  | 'slabbed'      // Professionally graded and encapsulated
-  | 'unknown';     // Could not determine condition state
+export type CGCLabelType =
+  | 'Universal'
+  | 'Signature Series'
+  | 'Restored'
+  | 'Qualified'
+  | 'Conserved'
+  | 'Unknown';
 
 /**
- * Grading company
+ * Comic condition indicating packaging state
  */
-export type GradingCompany =
-  | 'CGC'          // Certified Guaranty Company
-  | 'CBCS'         // Comic Book Certification Service
-  | 'PGX'          // Professional Grading Experts
-  | 'unknown';     // Could not determine grading company
+export type ComicCondition = 'slabbed' | 'raw' | 'unknown';
 
 /**
- * Confidence level for parsed results
+ * Confidence level for parse results
  */
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
 
 /**
- * Full parsing result
+ * Represents a single comic book grade
  */
-export interface ParseResult {
-  /** Parsed grade (if found) */
-  grade: ComicGrade | null;
-  /** Grade range (if found, e.g., "VG-FN") */
-  gradeRange: GradeRange | null;
-  /** Condition state (raw vs slabbed) */
-  conditionState: ConditionState;
-  /** Type of label (for slabbed comics) */
-  labelType: LabelType;
-  /** Grading company (for slabbed comics) */
-  gradingCompany: GradingCompany;
-  /** Confidence in the parsed result */
-  confidence: ConfidenceLevel;
-  /** Original text that was parsed */
-  originalText: string;
-  /** Matched patterns (for debugging) */
-  matchedPatterns: string[];
+export interface ComicGrade {
+  gradePoint: GradePoint;
+  gradeAbbreviation: GradeAbbreviation;
+  gradeDescription: GradeDescription;
 }
 
 /**
- * Grade definition for the grade map
+ * Represents a grade range (e.g., VF-NM = 8.0-9.4)
  */
-export interface GradeDefinition {
-  /** Numeric grade (0.5-10.0) */
-  gradePoint: number;
-  /** Abbreviated grade (e.g., "VF+") */
-  abbreviation: string;
-  /** Full description (e.g., "Very Fine+") */
-  description: string;
-  /** Regex patterns to match this grade */
-  patterns: RegExp[];
+export interface GradeRange {
+  low: ComicGrade;
+  high: ComicGrade;
+  originalText: string;
+}
+
+/**
+ * Confidence scoring for parse results
+ */
+export interface ConfidenceScore {
+  level: ConfidenceLevel;
+  score: number;
+  reasons: string[];
+}
+
+/**
+ * Complete parse result with all detected information
+ */
+export interface ParseResult {
+  grade: ComicGrade | null;
+  gradeRange: GradeRange | null;
+  labelType: CGCLabelType;
+  condition: ComicCondition;
+  confidence: ConfidenceScore;
+  originalText: string;
+  success: boolean;
 }
 
 /**
  * Options for the parser
  */
-export interface ParserOptions {
-  /** Whether to detect grade ranges */
-  detectRanges?: boolean;
-  /** Whether to detect label types */
-  detectLabels?: boolean;
-  /** Whether to detect condition state */
+export interface ParseOptions {
+  detectLabelType?: boolean;
   detectCondition?: boolean;
-  /** Case sensitivity for matching */
-  caseSensitive?: boolean;
+  parseRanges?: boolean;
+  includeConfidence?: boolean;
 }
 
 /**
- * Default parser options
+ * Internal grade definition for mapping
  */
-export const DEFAULT_PARSER_OPTIONS: Required<ParserOptions> = {
-  detectRanges: true,
-  detectLabels: true,
-  detectCondition: true,
-  caseSensitive: false,
-};
+export interface GradeDefinition {
+  gradePoint: GradePoint;
+  abbreviation: GradeAbbreviation;
+  description: GradeDescription;
+  patterns: RegExp[];
+}

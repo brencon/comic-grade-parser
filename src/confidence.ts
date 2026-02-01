@@ -8,23 +8,14 @@ import type { ComicGrade, GradeRange, ComicCondition, ConfidenceScore } from './
  * Factors that affect confidence scoring
  */
 interface ConfidenceFactors {
-  /** Grade was detected */
   hasGrade: boolean;
-  /** Grade was from numeric value (most reliable) */
   isNumericGrade: boolean;
-  /** Grade was from full name (reliable) */
   isFullNameGrade: boolean;
-  /** Grade range was detected instead of single grade */
   isRange: boolean;
-  /** Condition (raw/slabbed) was detected */
   hasCondition: boolean;
-  /** Condition is slabbed (more reliable grading) */
   isSlabbed: boolean;
-  /** Multiple conflicting grades detected */
   hasConflictingGrades: boolean;
-  /** Text is very short (less context) */
   isShortText: boolean;
-  /** Text contains ambiguous terms */
   hasAmbiguousTerms: boolean;
 }
 
@@ -39,10 +30,8 @@ export function analyzeConfidenceFactors(
 ): ConfidenceFactors {
   const trimmed = text.trim();
 
-  // Check if grade came from numeric pattern
   const isNumericGrade = grade !== null && /\b\d+\.?\d*\b/.test(trimmed);
 
-  // Check for full name patterns
   const fullNamePatterns = [
     /\bNear\s+Mint\b/i,
     /\bVery\s+Fine\b/i,
@@ -52,13 +41,11 @@ export function analyzeConfidenceFactors(
   const isFullNameGrade =
     grade !== null && fullNamePatterns.some((p) => p.test(trimmed));
 
-  // Check for multiple grade mentions (potential conflicts)
   const gradeMatches = trimmed.match(
     /\b(NM|VF|FN|VG|GD|FR|PR|GM|\d+\.\d)\b/gi
   );
   const hasConflictingGrades = gradeMatches !== null && gradeMatches.length > 2;
 
-  // Check for ambiguous terms
   const ambiguousPatterns = [
     /\babout\b/i,
     /\bapprox(?:imately)?\b/i,
@@ -95,9 +82,8 @@ export function calculateConfidence(
 ): ConfidenceScore {
   const factors = analyzeConfidenceFactors(text, grade, gradeRange, condition);
   const reasons: string[] = [];
-  let score = 0.5; // Base score
+  let score = 0.5;
 
-  // No grade found - low confidence
   if (!factors.hasGrade && !factors.isRange) {
     return {
       level: 'low',
@@ -106,7 +92,6 @@ export function calculateConfidence(
     };
   }
 
-  // Positive factors
   if (factors.isNumericGrade) {
     score += 0.25;
     reasons.push('Numeric grade detected (most reliable)');
@@ -123,7 +108,6 @@ export function calculateConfidence(
     reasons.push('Condition detected');
   }
 
-  // Negative factors
   if (factors.isRange) {
     score -= 0.1;
     reasons.push('Grade range instead of specific grade');
@@ -144,10 +128,8 @@ export function calculateConfidence(
     reasons.push('Limited context (short text)');
   }
 
-  // Clamp score between 0 and 1
   score = Math.max(0, Math.min(1, score));
 
-  // Determine level based on score
   let level: 'high' | 'medium' | 'low';
   if (score >= 0.7) {
     level = 'high';
@@ -159,7 +141,7 @@ export function calculateConfidence(
 
   return {
     level,
-    score: Math.round(score * 100) / 100, // Round to 2 decimal places
+    score: Math.round(score * 100) / 100,
     reasons,
   };
 }

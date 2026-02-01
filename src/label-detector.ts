@@ -19,10 +19,6 @@ export function detectLabelType(text: string): CGCLabelType {
     return 'Unknown';
   }
 
-  // Check for specific label types in order of specificity
-  // More specific labels first (Signature Series, Restored, etc.)
-  // Universal last as it's the default for CGC
-
   // Check Signature Series first (yellow label)
   for (const pattern of LABEL_PATTERNS['Signature Series']) {
     if (pattern.test(trimmed)) {

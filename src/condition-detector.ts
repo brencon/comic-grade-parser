@@ -19,7 +19,7 @@ export function detectCondition(text: string): ComicCondition {
     return 'unknown';
   }
 
-  // Check for explicit raw indicators first (they override slabbed context)
+  // Check for explicit raw indicators first
   for (const pattern of CONDITION_PATTERNS.raw) {
     if (pattern.test(trimmed)) {
       return 'raw';

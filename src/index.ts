@@ -1,100 +1,111 @@
 /**
- * Comic Grade Parser
- *
- * Parse and normalize comic book grades from text.
- * Supports CGC numeric grades, letter grades, and full names.
- *
- * @example
- * ```typescript
- * import { parse, parseGrade, parseGradePoint } from 'comic-grade-parser';
- *
- * // Full parse with all detection
- * const result = parse("Amazing Spider-Man #300 CGC 9.8 White Pages");
- * console.log(result.grade?.gradePoint); // 9.8
- * console.log(result.condition); // 'slabbed'
- *
- * // Quick grade extraction
- * const grade = parseGrade("NM+ condition");
- * console.log(grade?.gradeAbbreviation); // 'NM+'
- *
- * // Just the number
- * const point = parseGradePoint("Very Fine copy");
- * console.log(point); // 8.0
- * ```
- *
- * @packageDocumentation
+ * comic-grade-parser
+ * Parser for extracting comic book grades from listing titles
  */
 
-// === Main Parser ===
-export { parse, parseGrade, parseGradePoint, parseMany, filterSuccessful } from './parser';
-
-// === Grade Utilities ===
+// Main parser exports
 export {
-  createGrade,
-  gradeFromPoint,
-  parseGradeFromText,
-  gradeToObject,
-  gradesEqual,
-  compareGrades,
-  isValidGradePoint,
-  getAllGradePoints,
-  formatGrade,
-} from './grade';
+  ComicGradeParser,
+  parse,
+  quickParse,
+  hasGrade,
+  createParser,
+} from './parser.js';
 
-// === Label Detection ===
-export {
-  detectLabelType,
-  isCGCGraded,
-  isSignatureSeries,
-  isRestored,
-  extractRestorationGrade,
-} from './label-detector';
-
-// === Condition Detection ===
-export {
-  detectCondition,
-  isSlabbed,
-  isRaw,
-  detectGradingCompany,
-} from './condition-detector';
-
-// === Range Parsing ===
-export {
-  parseGradeRange,
-  hasGradeRange,
-  getRangeMidpoint,
-  isGradeInRange,
-} from './range-parser';
-
-// === Confidence Scoring ===
-export {
-  calculateConfidence,
-  analyzeConfidenceFactors,
-  createHighConfidence,
-  createLowConfidence,
-} from './confidence';
-
-// === Constants ===
-export {
-  GRADE_DEFINITIONS,
-  LABEL_PATTERNS,
-  CONDITION_PATTERNS,
-  ABBREVIATION_TO_GRADE,
-  GRADE_POINT_MAP,
-} from './constants';
-
-// === Types ===
+// Type exports
 export type {
-  GradePoint,
-  GradeAbbreviation,
-  GradeDescription,
-  CGCLabelType,
-  ComicCondition,
-  ConfidenceLevel,
   ComicGrade,
   GradeRange,
-  ConfidenceScore,
+  LabelType,
+  ConditionState,
+  GradingCompany,
+  ConfidenceLevel,
   ParseResult,
-  ParseOptions,
   GradeDefinition,
-} from './types';
+  ParserOptions,
+} from './types.js';
+
+export { DEFAULT_PARSER_OPTIONS } from './types.js';
+
+// Grade parsing exports
+export {
+  parseGrade,
+  parseNumericGrade,
+  parseTextGrade,
+  findAllGrades,
+  gradeFromPoint,
+  gradeFromAbbreviation,
+  isValidGradePoint,
+  isValidAbbreviation,
+  compareGrades,
+  gradesEqual,
+} from './grade.js';
+
+// Label detection exports
+export {
+  detectLabelType,
+  detectGradingCompany,
+  detectLabel,
+  isSignatureSeries,
+  isRestored,
+  isQualified,
+  getMatchedLabelPatterns,
+} from './label-detector.js';
+
+export type { LabelDetectionResult } from './label-detector.js';
+
+// Condition detection exports
+export {
+  detectConditionState,
+  detectCondition,
+  isRaw,
+  isSlabbed,
+  countRawIndicators,
+  countSlabbedIndicators,
+  getMatchedRawPatterns,
+  getMatchedSlabbedPatterns,
+} from './condition-detector.js';
+
+export type { ConditionDetectionResult } from './condition-detector.js';
+
+// Range parsing exports
+export {
+  parseRange,
+  parseRangeWithDetails,
+  hasRange,
+  getRangeMidpoint,
+  getRangeSpread,
+  isGradeInRange,
+  createRange,
+  createRangeFromAbbreviations,
+} from './range-parser.js';
+
+export type { RangeParseResult } from './range-parser.js';
+
+// Confidence exports
+export {
+  calculateConfidence,
+  calculateConfidenceScore,
+  scoreToLevel,
+  buildConfidenceFactors,
+  explainConfidence,
+  isHighConfidence,
+  isAcceptableConfidence,
+} from './confidence.js';
+
+export type { ConfidenceFactors } from './confidence.js';
+
+// Constants exports
+export {
+  GRADE_SCALE,
+  TEXT_GRADE_PATTERNS,
+  ALL_GRADES,
+  LABEL_PATTERNS,
+  GRADING_COMPANY_PATTERNS,
+  RAW_PATTERNS,
+  SLABBED_PATTERNS,
+  RANGE_PATTERNS,
+  GRADE_BOUNDS,
+  ABBREVIATION_TO_GRADE,
+  GRADE_TO_ABBREVIATION,
+} from './constants.js';

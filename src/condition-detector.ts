@@ -1,171 +1,74 @@
 /**
- * Raw vs slabbed condition detection
+ * Raw vs slabbed comic condition detection.
  */
 
-import type { ConditionState } from './types';
-import { RAW_PATTERNS, SLABBED_PATTERNS } from './constants';
+import type { ComicCondition } from './types';
+import { CONDITION_PATTERNS } from './constants';
 
 /**
- * Result of condition detection with match details
+ * Detect whether a comic is raw or slabbed from text.
+ * Returns 'unknown' if condition cannot be determined.
  */
-export interface ConditionDetectionResult {
-  conditionState: ConditionState;
-  matchedPatterns: string[];
-  rawIndicators: number;
-  slabbedIndicators: number;
-}
-
-/**
- * Detect if a comic is raw (ungraded)
- */
-export function isRaw(text: string): boolean {
-  if (!text || typeof text !== 'string') {
-    return false;
-  }
-
-  for (const pattern of RAW_PATTERNS) {
-    if (pattern.test(text)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Detect if a comic is slabbed (professionally graded)
- */
-export function isSlabbed(text: string): boolean {
-  if (!text || typeof text !== 'string') {
-    return false;
-  }
-
-  for (const pattern of SLABBED_PATTERNS) {
-    if (pattern.test(text)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Count raw indicators in text
- */
-export function countRawIndicators(text: string): number {
-  if (!text || typeof text !== 'string') {
-    return 0;
-  }
-
-  let count = 0;
-  for (const pattern of RAW_PATTERNS) {
-    if (pattern.test(text)) {
-      count++;
-    }
-  }
-  return count;
-}
-
-/**
- * Count slabbed indicators in text
- */
-export function countSlabbedIndicators(text: string): number {
-  if (!text || typeof text !== 'string') {
-    return 0;
-  }
-
-  let count = 0;
-  for (const pattern of SLABBED_PATTERNS) {
-    if (pattern.test(text)) {
-      count++;
-    }
-  }
-  return count;
-}
-
-/**
- * Get matched raw patterns for debugging
- */
-export function getMatchedRawPatterns(text: string): string[] {
-  if (!text || typeof text !== 'string') {
-    return [];
-  }
-
-  const matched: string[] = [];
-  for (const pattern of RAW_PATTERNS) {
-    const match = pattern.exec(text);
-    if (match) {
-      matched.push(match[0]);
-    }
-  }
-  return matched;
-}
-
-/**
- * Get matched slabbed patterns for debugging
- */
-export function getMatchedSlabbedPatterns(text: string): string[] {
-  if (!text || typeof text !== 'string') {
-    return [];
-  }
-
-  const matched: string[] = [];
-  for (const pattern of SLABBED_PATTERNS) {
-    const match = pattern.exec(text);
-    if (match) {
-      matched.push(match[0]);
-    }
-  }
-  return matched;
-}
-
-/**
- * Detect condition state from text
- * Uses a weighted approach when both raw and slabbed indicators are present
- */
-export function detectConditionState(text: string): ConditionState {
+export function detectCondition(text: string): ComicCondition {
   if (!text || typeof text !== 'string') {
     return 'unknown';
   }
 
-  const rawCount = countRawIndicators(text);
-  const slabbedCount = countSlabbedIndicators(text);
-
-  // If explicitly marked as raw, it's raw
-  if (rawCount > 0 && slabbedCount === 0) {
-    return 'raw';
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return 'unknown';
   }
 
-  // If has slabbed indicators and no raw indicators, it's slabbed
-  if (slabbedCount > 0 && rawCount === 0) {
-    return 'slabbed';
+  // Check for explicit raw indicators first (they override slabbed context)
+  for (const pattern of CONDITION_PATTERNS.raw) {
+    if (pattern.test(trimmed)) {
+      return 'raw';
+    }
   }
 
-  // If both present, raw takes priority (explicit statement)
-  // "CGC raw" or "raw before CGC" etc.
-  if (rawCount > 0 && slabbedCount > 0) {
-    return 'raw';
+  // Check for slabbed indicators
+  for (const pattern of CONDITION_PATTERNS.slabbed) {
+    if (pattern.test(trimmed)) {
+      return 'slabbed';
+    }
   }
 
   return 'unknown';
 }
 
 /**
- * Full condition detection with all details
+ * Check if the text indicates a slabbed comic
  */
-export function detectCondition(text: string): ConditionDetectionResult {
-  const rawIndicators = countRawIndicators(text);
-  const slabbedIndicators = countSlabbedIndicators(text);
+export function isSlabbed(text: string): boolean {
+  return detectCondition(text) === 'slabbed';
+}
 
-  const matchedPatterns: string[] = [
-    ...getMatchedRawPatterns(text).map((p) => `raw:${p}`),
-    ...getMatchedSlabbedPatterns(text).map((p) => `slabbed:${p}`),
-  ];
+/**
+ * Check if the text indicates a raw comic
+ */
+export function isRaw(text: string): boolean {
+  return detectCondition(text) === 'raw';
+}
 
-  return {
-    conditionState: detectConditionState(text),
-    matchedPatterns,
-    rawIndicators,
-    slabbedIndicators,
-  };
+/**
+ * Detect which grading company encapsulated the comic
+ */
+export function detectGradingCompany(
+  text: string
+): 'CGC' | 'CBCS' | 'PGX' | null {
+  if (!text || typeof text !== 'string') {
+    return null;
+  }
+
+  if (/\bCGC\b/i.test(text)) {
+    return 'CGC';
+  }
+  if (/\bCBCS\b/i.test(text)) {
+    return 'CBCS';
+  }
+  if (/\bPGX\b/i.test(text)) {
+    return 'PGX';
+  }
+
+  return null;
 }

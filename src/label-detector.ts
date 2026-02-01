@@ -1,158 +1,98 @@
 /**
- * CGC/CBCS label type detection
+ * CGC label type detection.
  */
 
-import type { LabelType, GradingCompany } from './types';
-import { LABEL_PATTERNS, GRADING_COMPANY_PATTERNS } from './constants';
-
-/**
- * Result of label detection
- */
-export interface LabelDetectionResult {
-  labelType: LabelType;
-  gradingCompany: GradingCompany;
-  matchedPatterns: string[];
-}
+import type { CGCLabelType } from './types';
+import { LABEL_PATTERNS } from './constants';
 
 /**
- * Detect the label type from text
+ * Detect CGC label type from text.
+ * Returns 'Unknown' if no label type can be determined.
  */
-export function detectLabelType(text: string): LabelType {
+export function detectLabelType(text: string): CGCLabelType {
   if (!text || typeof text !== 'string') {
-    return 'unknown';
+    return 'Unknown';
   }
 
-  // Check each label type in order of specificity
-  // Signature series is very specific
-  for (const pattern of LABEL_PATTERNS.signature) {
-    if (pattern.test(text)) {
-      return 'signature';
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return 'Unknown';
+  }
+
+  // Check for specific label types in order of specificity
+  // More specific labels first (Signature Series, Restored, etc.)
+  // Universal last as it's the default for CGC
+
+  // Check Signature Series first (yellow label)
+  for (const pattern of LABEL_PATTERNS['Signature Series']) {
+    if (pattern.test(trimmed)) {
+      return 'Signature Series';
     }
   }
 
-  // Qualified label
-  for (const pattern of LABEL_PATTERNS.qualified) {
-    if (pattern.test(text)) {
-      return 'qualified';
+  // Check Restored (purple label)
+  for (const pattern of LABEL_PATTERNS['Restored']) {
+    if (pattern.test(trimmed)) {
+      return 'Restored';
     }
   }
 
-  // Restored (check before conserved as it's more common)
-  for (const pattern of LABEL_PATTERNS.restored) {
-    if (pattern.test(text)) {
-      return 'restored';
+  // Check Qualified (green label)
+  for (const pattern of LABEL_PATTERNS['Qualified']) {
+    if (pattern.test(trimmed)) {
+      return 'Qualified';
     }
   }
 
-  // Conserved
-  for (const pattern of LABEL_PATTERNS.conserved) {
-    if (pattern.test(text)) {
-      return 'conserved';
+  // Check Conserved
+  for (const pattern of LABEL_PATTERNS['Conserved']) {
+    if (pattern.test(trimmed)) {
+      return 'Conserved';
     }
   }
 
-  // Universal (standard blue label) - check last as it's the default for graded comics
-  for (const pattern of LABEL_PATTERNS.universal) {
-    if (pattern.test(text)) {
-      return 'universal';
+  // Check Universal (blue label) - default for CGC
+  for (const pattern of LABEL_PATTERNS['Universal']) {
+    if (pattern.test(trimmed)) {
+      return 'Universal';
     }
   }
 
-  return 'unknown';
+  return 'Unknown';
 }
 
 /**
- * Detect the grading company from text
+ * Check if the text indicates a CGC graded comic
  */
-export function detectGradingCompany(text: string): GradingCompany {
+export function isCGCGraded(text: string): boolean {
   if (!text || typeof text !== 'string') {
-    return 'unknown';
+    return false;
   }
-
-  // Check each grading company
-  for (const pattern of GRADING_COMPANY_PATTERNS.CGC) {
-    if (pattern.test(text)) {
-      return 'CGC';
-    }
-  }
-
-  for (const pattern of GRADING_COMPANY_PATTERNS.CBCS) {
-    if (pattern.test(text)) {
-      return 'CBCS';
-    }
-  }
-
-  for (const pattern of GRADING_COMPANY_PATTERNS.PGX) {
-    if (pattern.test(text)) {
-      return 'PGX';
-    }
-  }
-
-  return 'unknown';
+  return /\bCGC\b/i.test(text);
 }
 
 /**
- * Get all matched label patterns for debugging
- */
-export function getMatchedLabelPatterns(text: string): string[] {
-  if (!text || typeof text !== 'string') {
-    return [];
-  }
-
-  const matched: string[] = [];
-
-  // Check all label patterns
-  for (const [labelType, patterns] of Object.entries(LABEL_PATTERNS)) {
-    for (const pattern of patterns) {
-      const match = pattern.exec(text);
-      if (match) {
-        matched.push(`${labelType}:${match[0]}`);
-      }
-    }
-  }
-
-  // Check all grading company patterns
-  for (const [company, patterns] of Object.entries(GRADING_COMPANY_PATTERNS)) {
-    for (const pattern of patterns) {
-      const match = pattern.exec(text);
-      if (match) {
-        matched.push(`company:${company}:${match[0]}`);
-      }
-    }
-  }
-
-  return matched;
-}
-
-/**
- * Full label detection with all details
- */
-export function detectLabel(text: string): LabelDetectionResult {
-  return {
-    labelType: detectLabelType(text),
-    gradingCompany: detectGradingCompany(text),
-    matchedPatterns: getMatchedLabelPatterns(text),
-  };
-}
-
-/**
- * Check if text indicates a signature series comic
+ * Check if the text indicates a Signature Series comic
  */
 export function isSignatureSeries(text: string): boolean {
-  return detectLabelType(text) === 'signature';
+  return detectLabelType(text) === 'Signature Series';
 }
 
 /**
- * Check if text indicates a restored comic
+ * Check if the text indicates a restored comic
  */
 export function isRestored(text: string): boolean {
-  const labelType = detectLabelType(text);
-  return labelType === 'restored' || labelType === 'conserved';
+  return detectLabelType(text) === 'Restored';
 }
 
 /**
- * Check if text indicates a qualified label
+ * Extract restoration grade if present (e.g., "C-1", "C-2")
  */
-export function isQualified(text: string): boolean {
-  return detectLabelType(text) === 'qualified';
+export function extractRestorationGrade(text: string): string | null {
+  if (!text || typeof text !== 'string') {
+    return null;
+  }
+
+  const match = /\b(C-[1-5])\b/i.exec(text);
+  return match ? match[1]!.toUpperCase() : null;
 }

@@ -1,169 +1,131 @@
 /**
- * Main parser - combines all parsing functionality
+ * Main comic grade parser.
  */
 
-import type {
-  ComicGrade,
-  GradeRange,
-  ConditionState,
-  LabelType,
-  GradingCompany,
-  ConfidenceLevel,
-  ParseResult,
-  ParserOptions,
-} from './types.js';
-import { DEFAULT_PARSER_OPTIONS } from './types.js';
-import { parseGrade, findAllGrades } from './grade.js';
-import { detectLabelType, detectGradingCompany, getMatchedLabelPatterns } from './label-detector.js';
-import { detectConditionState, getMatchedRawPatterns, getMatchedSlabbedPatterns } from './condition-detector.js';
-import { parseRange, parseRangeWithDetails } from './range-parser.js';
-import { calculateConfidence, buildConfidenceFactors } from './confidence.js';
+import type { ParseResult, ParseOptions, ComicGrade } from './types';
+import { parseGradeFromText } from './grade';
+import { detectLabelType } from './label-detector';
+import { detectCondition } from './condition-detector';
+import { parseGradeRange } from './range-parser';
+import { calculateConfidence } from './confidence';
 
 /**
- * Main comic grade parser class
+ * Default parse options
  */
-export class ComicGradeParser {
-  private readonly options: Required<ParserOptions>;
+const DEFAULT_OPTIONS: Required<ParseOptions> = {
+  detectLabelType: true,
+  detectCondition: true,
+  parseRanges: true,
+  includeConfidence: true,
+};
 
-  constructor(options: ParserOptions = {}) {
-    this.options = { ...DEFAULT_PARSER_OPTIONS, ...options };
+/**
+ * Parse comic grade information from text.
+ *
+ * @param text - The text to parse (e.g., eBay listing title)
+ * @param options - Parsing options
+ * @returns Complete parse result with grade, label type, condition, and confidence
+ *
+ * @example
+ * ```typescript
+ * const result = parse("Amazing Spider-Man #300 CGC 9.8 White Pages");
+ * // result.grade.gradePoint = 9.8
+ * // result.condition = 'slabbed'
+ * // result.labelType = 'Universal'
+ * ```
+ */
+export function parse(text: string, options: ParseOptions = {}): ParseResult {
+  const opts = { ...DEFAULT_OPTIONS, ...options };
+
+  // Handle empty/invalid input
+  if (!text || typeof text !== 'string') {
+    return createEmptyResult('', opts);
   }
 
-  /**
-   * Parse comic grade information from text
-   */
-  parse(text: string): ParseResult {
-    if (!text || typeof text !== 'string') {
-      return this.createEmptyResult('');
-    }
-
-    const normalizedText = this.options.caseSensitive ? text : text;
-    const matchedPatterns: string[] = [];
-
-    // Parse grade
-    const grade = parseGrade(normalizedText);
-    if (grade) {
-      matchedPatterns.push(`grade:${grade.gradeLetters}`);
-    }
-
-    // Parse grade range
-    let gradeRange: GradeRange | null = null;
-    if (this.options.detectRanges) {
-      const rangeResult = parseRangeWithDetails(normalizedText);
-      gradeRange = rangeResult.range;
-      if (rangeResult.matchedPattern) {
-        matchedPatterns.push(`range:${rangeResult.matchedPattern}`);
-      }
-    }
-
-    // Detect condition state
-    let conditionState: ConditionState = 'unknown';
-    if (this.options.detectCondition) {
-      conditionState = detectConditionState(normalizedText);
-      matchedPatterns.push(...getMatchedRawPatterns(normalizedText).map((p) => `raw:${p}`));
-      matchedPatterns.push(...getMatchedSlabbedPatterns(normalizedText).map((p) => `slabbed:${p}`));
-    }
-
-    // Detect label type
-    let labelType: LabelType = 'unknown';
-    let gradingCompany: GradingCompany = 'unknown';
-    if (this.options.detectLabels) {
-      labelType = detectLabelType(normalizedText);
-      gradingCompany = detectGradingCompany(normalizedText);
-      matchedPatterns.push(...getMatchedLabelPatterns(normalizedText));
-    }
-
-    // Calculate confidence
-    const factors = buildConfidenceFactors(
-      grade,
-      gradeRange,
-      conditionState,
-      labelType,
-      gradingCompany,
-      matchedPatterns,
-      text
-    );
-    const confidence = calculateConfidence(factors);
-
-    return {
-      grade,
-      gradeRange,
-      conditionState,
-      labelType,
-      gradingCompany,
-      confidence,
-      originalText: text,
-      matchedPatterns,
-    };
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return createEmptyResult('', opts);
   }
 
-  /**
-   * Quick parse - just extract the grade
-   */
-  parseGrade(text: string): ComicGrade | null {
-    return parseGrade(text);
+  // Parse grade
+  const grade = parseGradeFromText(trimmed);
+
+  // Parse grade range (if enabled and no single grade found, or as additional info)
+  let gradeRange = null;
+  if (opts.parseRanges) {
+    gradeRange = parseGradeRange(trimmed);
   }
 
-  /**
-   * Check if text contains a grade
-   */
-  hasGrade(text: string): boolean {
-    return parseGrade(text) !== null;
-  }
+  // Detect label type
+  const labelType = opts.detectLabelType ? detectLabelType(trimmed) : 'Unknown';
 
-  /**
-   * Find all grades in text
-   */
-  findAllGrades(text: string): ComicGrade[] {
-    return findAllGrades(text).map((r) => r.grade);
-  }
+  // Detect condition
+  const condition = opts.detectCondition ? detectCondition(trimmed) : 'unknown';
 
-  /**
-   * Create an empty parse result
-   */
-  private createEmptyResult(originalText: string): ParseResult {
-    return {
-      grade: null,
-      gradeRange: null,
-      conditionState: 'unknown',
-      labelType: 'unknown',
-      gradingCompany: 'unknown',
-      confidence: 'low',
-      originalText,
-      matchedPatterns: [],
-    };
-  }
+  // Calculate confidence
+  const confidence = opts.includeConfidence
+    ? calculateConfidence(trimmed, grade, gradeRange, condition)
+    : { level: 'medium' as const, score: 0.5, reasons: [] };
+
+  return {
+    grade,
+    gradeRange,
+    labelType,
+    condition,
+    confidence,
+    originalText: trimmed,
+    success: grade !== null || gradeRange !== null,
+  };
 }
 
 /**
- * Default parser instance
+ * Quick parse to just get the grade (no extras)
  */
-const defaultParser = new ComicGradeParser();
-
-/**
- * Parse comic grade information from text (using default parser)
- */
-export function parse(text: string): ParseResult {
-  return defaultParser.parse(text);
+export function parseGrade(text: string): ComicGrade | null {
+  return parseGradeFromText(text);
 }
 
 /**
- * Quick parse - just extract the grade (using default parser)
+ * Quick parse to get numeric grade point
  */
-export function quickParse(text: string): ComicGrade | null {
-  return defaultParser.parseGrade(text);
+export function parseGradePoint(text: string): number | null {
+  const grade = parseGradeFromText(text);
+  return grade ? grade.gradePoint : null;
 }
 
 /**
- * Check if text contains a grade (using default parser)
+ * Create an empty/failed parse result
  */
-export function hasGrade(text: string): boolean {
-  return defaultParser.hasGrade(text);
+function createEmptyResult(
+  originalText: string,
+  opts: Required<ParseOptions>
+): ParseResult {
+  return {
+    grade: null,
+    gradeRange: null,
+    labelType: 'Unknown',
+    condition: 'unknown',
+    confidence: opts.includeConfidence
+      ? { level: 'low', score: 0, reasons: ['Empty or invalid input'] }
+      : { level: 'low', score: 0, reasons: [] },
+    originalText,
+    success: false,
+  };
 }
 
 /**
- * Create a custom parser with specific options
+ * Batch parse multiple texts
  */
-export function createParser(options: ParserOptions): ComicGradeParser {
-  return new ComicGradeParser(options);
+export function parseMany(
+  texts: string[],
+  options: ParseOptions = {}
+): ParseResult[] {
+  return texts.map((text) => parse(text, options));
+}
+
+/**
+ * Filter successful parses from batch results
+ */
+export function filterSuccessful(results: ParseResult[]): ParseResult[] {
+  return results.filter((r) => r.success);
 }

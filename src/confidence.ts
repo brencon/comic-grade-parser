@@ -1,195 +1,187 @@
 /**
- * Confidence scoring for parsed results
+ * Confidence scoring for parse results.
  */
 
-import type { ConfidenceLevel, ComicGrade, GradeRange, ConditionState, LabelType, GradingCompany } from './types';
+import type { ComicGrade, GradeRange, ComicCondition, ConfidenceScore } from './types';
 
 /**
  * Factors that affect confidence scoring
  */
-export interface ConfidenceFactors {
-  /** Grade was found */
+interface ConfidenceFactors {
+  /** Grade was detected */
   hasGrade: boolean;
-  /** Grade is numeric (more precise) */
+  /** Grade was from numeric value (most reliable) */
   isNumericGrade: boolean;
-  /** Condition state was determined */
-  hasConditionState: boolean;
-  /** Label type was identified */
-  hasLabelType: boolean;
-  /** Grading company was identified */
-  hasGradingCompany: boolean;
-  /** Grade range was found (less precise than single grade) */
-  hasRange: boolean;
-  /** Multiple grades found (ambiguous) */
-  multipleGradesFound: boolean;
-  /** Text length (longer text = more context) */
-  textLength: number;
+  /** Grade was from full name (reliable) */
+  isFullNameGrade: boolean;
+  /** Grade range was detected instead of single grade */
+  isRange: boolean;
+  /** Condition (raw/slabbed) was detected */
+  hasCondition: boolean;
+  /** Condition is slabbed (more reliable grading) */
+  isSlabbed: boolean;
+  /** Multiple conflicting grades detected */
+  hasConflictingGrades: boolean;
+  /** Text is very short (less context) */
+  isShortText: boolean;
+  /** Text contains ambiguous terms */
+  hasAmbiguousTerms: boolean;
 }
 
 /**
- * Weight multipliers for confidence factors
+ * Analyze text for confidence factors
  */
-const CONFIDENCE_WEIGHTS = {
-  hasGrade: 3,
-  isNumericGrade: 2,
-  hasConditionState: 1,
-  hasLabelType: 1,
-  hasGradingCompany: 2,
-  hasRange: -1, // Ranges indicate uncertainty
-  multipleGradesFound: -2, // Multiple grades = ambiguity
-  textLength: 0.01, // Small bonus for longer text
-} as const;
-
-/**
- * Thresholds for confidence levels
- */
-const CONFIDENCE_THRESHOLDS = {
-  high: 6,
-  medium: 3,
-} as const;
-
-/**
- * Calculate confidence score from factors
- */
-export function calculateConfidenceScore(factors: ConfidenceFactors): number {
-  let score = 0;
-
-  if (factors.hasGrade) {
-    score += CONFIDENCE_WEIGHTS.hasGrade;
-  }
-
-  if (factors.isNumericGrade) {
-    score += CONFIDENCE_WEIGHTS.isNumericGrade;
-  }
-
-  if (factors.hasConditionState) {
-    score += CONFIDENCE_WEIGHTS.hasConditionState;
-  }
-
-  if (factors.hasLabelType) {
-    score += CONFIDENCE_WEIGHTS.hasLabelType;
-  }
-
-  if (factors.hasGradingCompany) {
-    score += CONFIDENCE_WEIGHTS.hasGradingCompany;
-  }
-
-  if (factors.hasRange) {
-    score += CONFIDENCE_WEIGHTS.hasRange;
-  }
-
-  if (factors.multipleGradesFound) {
-    score += CONFIDENCE_WEIGHTS.multipleGradesFound;
-  }
-
-  // Text length bonus (capped at 100 chars contribution)
-  score += Math.min(factors.textLength, 100) * CONFIDENCE_WEIGHTS.textLength;
-
-  return Math.max(0, score);
-}
-
-/**
- * Convert confidence score to level
- */
-export function scoreToLevel(score: number): ConfidenceLevel {
-  if (score >= CONFIDENCE_THRESHOLDS.high) {
-    return 'high';
-  }
-  if (score >= CONFIDENCE_THRESHOLDS.medium) {
-    return 'medium';
-  }
-  return 'low';
-}
-
-/**
- * Calculate confidence level from factors
- */
-export function calculateConfidence(factors: ConfidenceFactors): ConfidenceLevel {
-  const score = calculateConfidenceScore(factors);
-  return scoreToLevel(score);
-}
-
-/**
- * Build confidence factors from parse results
- */
-export function buildConfidenceFactors(
+export function analyzeConfidenceFactors(
+  text: string,
   grade: ComicGrade | null,
   gradeRange: GradeRange | null,
-  conditionState: ConditionState,
-  labelType: LabelType,
-  gradingCompany: GradingCompany,
-  matchedPatterns: string[],
-  originalText: string
+  condition: ComicCondition
 ): ConfidenceFactors {
-  // Check if grade is from numeric pattern
-  const isNumericGrade = grade !== null && matchedPatterns.some((p) => /\d+\.\d/.test(p));
+  const trimmed = text.trim();
 
-  // Count unique grades found
-  const gradePatterns = matchedPatterns.filter(
-    (p) => !p.startsWith('raw:') && !p.startsWith('slabbed:') && !p.startsWith('company:') && !p.includes('label')
+  // Check if grade came from numeric pattern
+  const isNumericGrade = grade !== null && /\b\d+\.?\d*\b/.test(trimmed);
+
+  // Check for full name patterns
+  const fullNamePatterns = [
+    /\bNear\s+Mint\b/i,
+    /\bVery\s+Fine\b/i,
+    /\bVery\s+Good\b/i,
+    /\bGem\s+Mint\b/i,
+  ];
+  const isFullNameGrade =
+    grade !== null && fullNamePatterns.some((p) => p.test(trimmed));
+
+  // Check for multiple grade mentions (potential conflicts)
+  const gradeMatches = trimmed.match(
+    /\b(NM|VF|FN|VG|GD|FR|PR|GM|\d+\.\d)\b/gi
   );
-  const multipleGradesFound = gradePatterns.length > 1;
+  const hasConflictingGrades = gradeMatches !== null && gradeMatches.length > 2;
+
+  // Check for ambiguous terms
+  const ambiguousPatterns = [
+    /\babout\b/i,
+    /\bapprox(?:imately)?\b/i,
+    /\bestimated?\b/i,
+    /\bmaybe\b/i,
+    /\bpossibly\b/i,
+    /\bi\s+think\b/i,
+    /\blooks\s+like\b/i,
+    /\bprobably\b/i,
+  ];
+  const hasAmbiguousTerms = ambiguousPatterns.some((p) => p.test(trimmed));
 
   return {
     hasGrade: grade !== null,
     isNumericGrade,
-    hasConditionState: conditionState !== 'unknown',
-    hasLabelType: labelType !== 'unknown',
-    hasGradingCompany: gradingCompany !== 'unknown',
-    hasRange: gradeRange !== null,
-    multipleGradesFound,
-    textLength: originalText.length,
+    isFullNameGrade,
+    isRange: gradeRange !== null,
+    hasCondition: condition !== 'unknown',
+    isSlabbed: condition === 'slabbed',
+    hasConflictingGrades,
+    isShortText: trimmed.length < 20,
+    hasAmbiguousTerms,
   };
 }
 
 /**
- * Get a human-readable confidence explanation
+ * Calculate confidence score based on factors
  */
-export function explainConfidence(factors: ConfidenceFactors): string[] {
-  const explanations: string[] = [];
+export function calculateConfidence(
+  text: string,
+  grade: ComicGrade | null,
+  gradeRange: GradeRange | null,
+  condition: ComicCondition
+): ConfidenceScore {
+  const factors = analyzeConfidenceFactors(text, grade, gradeRange, condition);
+  const reasons: string[] = [];
+  let score = 0.5; // Base score
 
-  if (factors.hasGrade) {
-    explanations.push('Grade found');
-    if (factors.isNumericGrade) {
-      explanations.push('Numeric grade (high precision)');
-    }
+  // No grade found - low confidence
+  if (!factors.hasGrade && !factors.isRange) {
+    return {
+      level: 'low',
+      score: 0.1,
+      reasons: ['No grade detected in text'],
+    };
+  }
+
+  // Positive factors
+  if (factors.isNumericGrade) {
+    score += 0.25;
+    reasons.push('Numeric grade detected (most reliable)');
+  } else if (factors.isFullNameGrade) {
+    score += 0.15;
+    reasons.push('Full grade name detected');
+  }
+
+  if (factors.isSlabbed) {
+    score += 0.15;
+    reasons.push('Slabbed/certified grade (professionally graded)');
+  } else if (factors.hasCondition) {
+    score += 0.05;
+    reasons.push('Condition detected');
+  }
+
+  // Negative factors
+  if (factors.isRange) {
+    score -= 0.1;
+    reasons.push('Grade range instead of specific grade');
+  }
+
+  if (factors.hasConflictingGrades) {
+    score -= 0.2;
+    reasons.push('Multiple grade indicators (potential conflict)');
+  }
+
+  if (factors.hasAmbiguousTerms) {
+    score -= 0.15;
+    reasons.push('Ambiguous language in text');
+  }
+
+  if (factors.isShortText) {
+    score -= 0.1;
+    reasons.push('Limited context (short text)');
+  }
+
+  // Clamp score between 0 and 1
+  score = Math.max(0, Math.min(1, score));
+
+  // Determine level based on score
+  let level: 'high' | 'medium' | 'low';
+  if (score >= 0.7) {
+    level = 'high';
+  } else if (score >= 0.4) {
+    level = 'medium';
   } else {
-    explanations.push('No grade found');
+    level = 'low';
   }
 
-  if (factors.hasConditionState) {
-    explanations.push('Condition state determined');
-  }
-
-  if (factors.hasLabelType) {
-    explanations.push('Label type identified');
-  }
-
-  if (factors.hasGradingCompany) {
-    explanations.push('Grading company identified');
-  }
-
-  if (factors.hasRange) {
-    explanations.push('Grade range (indicates uncertainty)');
-  }
-
-  if (factors.multipleGradesFound) {
-    explanations.push('Multiple grades found (ambiguous)');
-  }
-
-  return explanations;
+  return {
+    level,
+    score: Math.round(score * 100) / 100, // Round to 2 decimal places
+    reasons,
+  };
 }
 
 /**
- * Check if confidence is sufficient for automated processing
+ * Create a high confidence score (for programmatic grade creation)
  */
-export function isHighConfidence(level: ConfidenceLevel): boolean {
-  return level === 'high';
+export function createHighConfidence(reason = 'Programmatically created'): ConfidenceScore {
+  return {
+    level: 'high',
+    score: 1.0,
+    reasons: [reason],
+  };
 }
 
 /**
- * Check if confidence is acceptable (medium or high)
+ * Create a low confidence score
  */
-export function isAcceptableConfidence(level: ConfidenceLevel): boolean {
-  return level === 'high' || level === 'medium';
+export function createLowConfidence(reason: string): ConfidenceScore {
+  return {
+    level: 'low',
+    score: 0.1,
+    reasons: [reason],
+  };
 }

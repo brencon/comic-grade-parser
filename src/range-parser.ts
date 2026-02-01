@@ -2,9 +2,9 @@
  * Grade range parsing (e.g., "VG to FN", "4.0-6.0")
  */
 
-import type { ComicGrade, GradeRange } from './types.js';
-import { gradeFromAbbreviation, gradeFromPoint, parseGrade } from './grade.js';
-import { ABBREVIATION_TO_GRADE } from './constants.js';
+import type { ComicGrade, GradeRange } from './types';
+import { gradeFromAbbreviation, gradeFromPoint, parseGrade } from './grade';
+import { ABBREVIATION_TO_GRADE } from './constants';
 
 /**
  * Result of range parsing with match details

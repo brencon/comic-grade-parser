@@ -2,8 +2,8 @@
  * CGC/CBCS label type detection
  */
 
-import type { LabelType, GradingCompany } from './types.js';
-import { LABEL_PATTERNS, GRADING_COMPANY_PATTERNS } from './constants.js';
+import type { LabelType, GradingCompany } from './types';
+import { LABEL_PATTERNS, GRADING_COMPANY_PATTERNS } from './constants';
 
 /**
  * Result of label detection

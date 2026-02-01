@@ -19,7 +19,7 @@ import {
   getAllGradePoints,
   GRADE_POINT_MAP,
   ABBREVIATION_TO_GRADE,
-} from '../src/index.js';
+} from '../src/index';
 
 describe('Integration Tests', () => {
   describe('Real-world eBay listing titles', () => {

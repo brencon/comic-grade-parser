@@ -2,7 +2,7 @@
  * Confidence scoring for parsed results
  */
 
-import type { ConfidenceLevel, ComicGrade, GradeRange, ConditionState, LabelType, GradingCompany } from './types.js';
+import type { ConfidenceLevel, ComicGrade, GradeRange, ConditionState, LabelType, GradingCompany } from './types';
 
 /**
  * Factors that affect confidence scoring

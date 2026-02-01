@@ -2,7 +2,7 @@
  * Constants for comic grade parsing
  */
 
-import type { GradeDefinition } from './types.js';
+import type { GradeDefinition } from './types';
 
 /**
  * Complete grade scale from 0.5 (Poor) to 10.0 (Gem Mint)

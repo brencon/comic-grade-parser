@@ -2,8 +2,8 @@
  * Raw vs slabbed condition detection
  */
 
-import type { ConditionState } from './types.js';
-import { RAW_PATTERNS, SLABBED_PATTERNS } from './constants.js';
+import type { ConditionState } from './types';
+import { RAW_PATTERNS, SLABBED_PATTERNS } from './constants';
 
 /**
  * Result of condition detection with match details

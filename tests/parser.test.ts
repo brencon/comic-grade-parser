@@ -9,7 +9,7 @@ import {
   parseGradePoint,
   parseMany,
   filterSuccessful,
-} from '../src/parser.js';
+} from '../src/parser';
 
 describe('parser module', () => {
   describe('parse', () => {

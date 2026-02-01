@@ -8,8 +8,8 @@ import {
   calculateConfidence,
   createHighConfidence,
   createLowConfidence,
-} from '../src/confidence.js';
-import type { ComicGrade, GradeRange } from '../src/types.js';
+} from '../src/confidence';
+import type { ComicGrade, GradeRange } from '../src/types';
 
 describe('confidence module', () => {
   const sampleGrade: ComicGrade = {

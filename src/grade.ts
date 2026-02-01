@@ -2,8 +2,8 @@
  * Core grade parsing functionality
  */
 
-import type { ComicGrade, GradeDefinition } from './types.js';
-import { GRADE_SCALE, TEXT_GRADE_PATTERNS, ABBREVIATION_TO_GRADE, GRADE_TO_ABBREVIATION, GRADE_BOUNDS } from './constants.js';
+import type { ComicGrade, GradeDefinition } from './types';
+import { GRADE_SCALE, TEXT_GRADE_PATTERNS, ABBREVIATION_TO_GRADE, GRADE_TO_ABBREVIATION, GRADE_BOUNDS } from './constants';
 
 /**
  * Result of pattern matching with position info

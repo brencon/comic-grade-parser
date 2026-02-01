@@ -8,7 +8,7 @@ import {
   isSlabbed,
   isRaw,
   detectGradingCompany,
-} from '../src/condition-detector.js';
+} from '../src/condition-detector';
 
 describe('condition-detector module', () => {
   describe('detectCondition', () => {

@@ -8,7 +8,7 @@ import {
   hasGradeRange,
   getRangeMidpoint,
   isGradeInRange,
-} from '../src/range-parser.js';
+} from '../src/range-parser';
 
 describe('range-parser module', () => {
   describe('parseGradeRange', () => {

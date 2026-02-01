@@ -1,111 +1,100 @@
 /**
- * comic-grade-parser
- * Parser for extracting comic book grades from listing titles
+ * Comic Grade Parser
+ *
+ * Parse and normalize comic book grades from text.
+ * Supports CGC numeric grades, letter grades, and full names.
+ *
+ * @example
+ * ```typescript
+ * import { parse, parseGrade, parseGradePoint } from 'comic-grade-parser';
+ *
+ * // Full parse with all detection
+ * const result = parse("Amazing Spider-Man #300 CGC 9.8 White Pages");
+ * console.log(result.grade?.gradePoint); // 9.8
+ * console.log(result.condition); // 'slabbed'
+ *
+ * // Quick grade extraction
+ * const grade = parseGrade("NM+ condition");
+ * console.log(grade?.gradeAbbreviation); // 'NM+'
+ *
+ * // Just the number
+ * const point = parseGradePoint("Very Fine copy");
+ * console.log(point); // 8.0
+ * ```
+ *
+ * @packageDocumentation
  */
 
-// Main parser exports
+// === Main Parser ===
+export { parse, parseGrade, parseGradePoint, parseMany, filterSuccessful } from './parser';
+
+// === Grade Utilities ===
 export {
-  ComicGradeParser,
-  parse,
-  quickParse,
-  hasGrade,
-  createParser,
-} from './parser.js';
-
-// Type exports
-export type {
-  ComicGrade,
-  GradeRange,
-  LabelType,
-  ConditionState,
-  GradingCompany,
-  ConfidenceLevel,
-  ParseResult,
-  GradeDefinition,
-  ParserOptions,
-} from './types.js';
-
-export { DEFAULT_PARSER_OPTIONS } from './types.js';
-
-// Grade parsing exports
-export {
-  parseGrade,
-  parseNumericGrade,
-  parseTextGrade,
-  findAllGrades,
+  createGrade,
   gradeFromPoint,
-  gradeFromAbbreviation,
-  isValidGradePoint,
-  isValidAbbreviation,
-  compareGrades,
+  parseGradeFromText,
+  gradeToObject,
   gradesEqual,
-} from './grade.js';
+  compareGrades,
+  isValidGradePoint,
+  getAllGradePoints,
+  formatGrade,
+} from './grade';
 
-// Label detection exports
+// === Label Detection ===
 export {
   detectLabelType,
-  detectGradingCompany,
-  detectLabel,
+  isCGCGraded,
   isSignatureSeries,
   isRestored,
-  isQualified,
-  getMatchedLabelPatterns,
-} from './label-detector.js';
+  extractRestorationGrade,
+} from './label-detector';
 
-export type { LabelDetectionResult } from './label-detector.js';
-
-// Condition detection exports
+// === Condition Detection ===
 export {
-  detectConditionState,
   detectCondition,
-  isRaw,
   isSlabbed,
-  countRawIndicators,
-  countSlabbedIndicators,
-  getMatchedRawPatterns,
-  getMatchedSlabbedPatterns,
-} from './condition-detector.js';
+  isRaw,
+  detectGradingCompany,
+} from './condition-detector';
 
-export type { ConditionDetectionResult } from './condition-detector.js';
-
-// Range parsing exports
+// === Range Parsing ===
 export {
-  parseRange,
-  parseRangeWithDetails,
-  hasRange,
+  parseGradeRange,
+  hasGradeRange,
   getRangeMidpoint,
-  getRangeSpread,
   isGradeInRange,
-  createRange,
-  createRangeFromAbbreviations,
-} from './range-parser.js';
+} from './range-parser';
 
-export type { RangeParseResult } from './range-parser.js';
-
-// Confidence exports
+// === Confidence Scoring ===
 export {
   calculateConfidence,
-  calculateConfidenceScore,
-  scoreToLevel,
-  buildConfidenceFactors,
-  explainConfidence,
-  isHighConfidence,
-  isAcceptableConfidence,
-} from './confidence.js';
+  analyzeConfidenceFactors,
+  createHighConfidence,
+  createLowConfidence,
+} from './confidence';
 
-export type { ConfidenceFactors } from './confidence.js';
-
-// Constants exports
+// === Constants ===
 export {
-  GRADE_SCALE,
-  TEXT_GRADE_PATTERNS,
-  ALL_GRADES,
+  GRADE_DEFINITIONS,
   LABEL_PATTERNS,
-  GRADING_COMPANY_PATTERNS,
-  RAW_PATTERNS,
-  SLABBED_PATTERNS,
-  RANGE_PATTERNS,
-  GRADE_BOUNDS,
+  CONDITION_PATTERNS,
   ABBREVIATION_TO_GRADE,
-  GRADE_TO_ABBREVIATION,
-} from './constants.js';
+  GRADE_POINT_MAP,
+} from './constants';
+
+// === Types ===
+export type {
+  GradePoint,
+  GradeAbbreviation,
+  GradeDescription,
+  CGCLabelType,
+  ComicCondition,
+  ConfidenceLevel,
+  ComicGrade,
+  GradeRange,
+  ConfidenceScore,
+  ParseResult,
+  ParseOptions,
+  GradeDefinition,
+} from './types';
